@@ -87,19 +87,17 @@ function Emit-ProgressBucket([int]$pct) {
   if ($bucket -le $script:DismLastBucket) { return $false }
   $script:DismLastBucket = $bucket
 
+  # Retain 100% to suppress repeated updates; DISM reports operation success separately.
   if ($script:DismNormalizeOutput) { Write-CleanLine ("[DISM] Progress: {0}%" -f $bucket) }
   else { Write-CleanLine ("Progress: {0}%" -f $bucket) }
 
-  if ($bucket -ge 100) {
-    Write-CleanLine "[DISM] Progress: 100% (done)"
-    Reset-ProgressSession
-  }
   return $true
 }
 
 function Process-ProgressLine([string]$line) {
   $pct = Get-PercentFromText $line
   if ($null -eq $pct) { return $false }
+  # A lower percentage can start another internal phase of the same DISM operation.
   if ($script:DismLastBucket -ge 0 -and $pct -lt $script:DismLastBucket) { Reset-ProgressSession }
   [void](Emit-ProgressBucket $pct)
   return $true
@@ -522,7 +520,7 @@ function Get-WindowsIso($name, $destinationDirectory) {
               if ($line -eq $null) { continue }
               # DISM progress buckets; aria2 is not parsed here
               if (-not (Process-ProgressLine $line)) {
-                if ($line -match '^\s*(Mounting image|Saving image|Applying image|Exporting image|Unmounting image|Deployment Image Servicing and Management tool|=== )') {
+                if ($line -match '^\s*(Mounting image|Saving image|Applying image|Exporting image|Unmounting image|Deployment Image Servicing and Management tool|Processing\s+\d+\s+of\s+\d+\s+-|=== )') {
                   Reset-ProgressSession
                 }
                 Write-CleanLine $line
