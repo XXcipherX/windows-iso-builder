@@ -39,7 +39,7 @@ trap {
 }
 
 # ------------------------------
-# Log helpers + DISM bucketed progress (no aria2 parsing)
+# Log helpers + converter bucketed progress (no aria2 parsing)
 # ------------------------------
 $script:reAnsi = [regex]'\x1B\[[0-9;]*[A-Za-z]'
 $script:LastPrintedLine = $null
@@ -50,8 +50,10 @@ function Write-CleanLine([string]$text) {
   Write-Host $clean
 }
 
-# DISM buckets (0/10/.../100)
+# Progress buckets (0/10/.../100), scoped to one operation and progress cycle.
 $script:DismLastBucket = -1
+$script:ProgressSource = 'UUP'
+$script:ProgressCycle = 1
 $script:DismEveryPercent = if ($env:DISM_PROGRESS_STEP) { [int]$env:DISM_PROGRESS_STEP } else { 10 }
 $script:DismNormalizeOutput = if ($env:DISM_PROGRESS_RAW -eq '1') { $false } else { $true }
 
@@ -59,47 +61,83 @@ $script:reArchiving = [regex]'Archiving file data:\s+.*?\((\d+)%\)\s+done'
 $script:reBracket   = [regex]'\[\s*[= \-]*\s*(\d+(?:[.,]\d+)?)%\s*[= \-]*\s*\]'
 $script:reLoosePct  = [regex]'(^|\s)(\d{1,3})(?:[.,]\d+)?%(\s|$)'
 
-function Get-PercentFromText([string]$text) {
+function Get-ProgressFromText([string]$text) {
   if ([string]::IsNullOrEmpty($text)) { return $null }
   $t = $script:reAnsi.Replace($text, '')
+  $source = $null
 
   $m = $script:reArchiving.Match($t)
-  if ($m.Success) { return [int]$m.Groups[1].Value }
-
-  $m = $script:reBracket.Match($t)
   if ($m.Success) {
-    $pct = $m.Groups[1].Value -replace ',', '.'
-    return [int][math]::Floor([double]$pct)
+    $source = 'wimlib'
+    $pct = [int]$m.Groups[1].Value
+  } else {
+    $m = $script:reBracket.Match($t)
+    if ($m.Success) {
+      $value = $m.Groups[1].Value -replace ',', '.'
+      $pct = [int][math]::Floor([double]::Parse($value, [System.Globalization.CultureInfo]::InvariantCulture))
+    } else {
+      $m = $script:reLoosePct.Match($t)
+      if (-not $m.Success) { return $null }
+      $pct = [int]$m.Groups[2].Value
+    }
   }
 
-  $m = $script:reLoosePct.Match($t)
-  if ($m.Success) {
-    $n = [int]$m.Groups[2].Value
-    if ($n -ge 0 -and $n -le 100) { return $n }
+  if ($pct -lt 0 -or $pct -gt 100) { return $null }
+  return @{
+    Percent = $pct
+    Source = $source
+    # Keep success messages, warnings and errors that share a progress line.
+    Message = $t.Remove($m.Index, $m.Length).Trim()
   }
-  return $null
 }
 
-function Reset-ProgressSession { $script:DismLastBucket = -1 }
+function Reset-ProgressSession([string]$source = 'UUP') {
+  $script:DismLastBucket = -1
+  $script:ProgressSource = $source
+  $script:ProgressCycle = 1
+}
+
+function Update-ProgressContext([string]$line) {
+  $clean = $script:reAnsi.Replace($line, '')
+  if ($clean -match '^\s*(Deployment Image Servicing and Management tool|Processing\s+\d+\s+of\s+\d+\s+-|Mounting image|Saving image|Applying image|Exporting image|Unmounting image)') {
+    Reset-ProgressSession 'DISM'
+  } elseif ($clean -match '^\s*Using\s+\S+\s+compression\b') {
+    Reset-ProgressSession 'wimlib'
+  } elseif ($clean -match '^\s*(=== |The operation completed successfully\.)') {
+    Reset-ProgressSession
+  }
+}
 
 function Emit-ProgressBucket([int]$pct) {
   $bucket = [int]([math]::Floor($pct / $script:DismEveryPercent) * $script:DismEveryPercent)
   if ($bucket -le $script:DismLastBucket) { return $false }
   $script:DismLastBucket = $bucket
 
-  # Retain 100% to suppress repeated updates; DISM reports operation success separately.
-  if ($script:DismNormalizeOutput) { Write-CleanLine ("[DISM] Progress: {0}%" -f $bucket) }
-  else { Write-CleanLine ("Progress: {0}%" -f $bucket) }
+  # A cycle reaching 100% does not mean the command has completed successfully.
+  $prefix = if ($script:DismNormalizeOutput) { "[$($script:ProgressSource)] " } else { '' }
+  Write-CleanLine ("{0}Progress (cycle {1}): {2}%" -f $prefix, $script:ProgressCycle, $bucket)
 
   return $true
 }
 
 function Process-ProgressLine([string]$line) {
-  $pct = Get-PercentFromText $line
-  if ($null -eq $pct) { return $false }
-  # A lower percentage can start another internal phase of the same DISM operation.
-  if ($script:DismLastBucket -ge 0 -and $pct -lt $script:DismLastBucket) { Reset-ProgressSession }
-  [void](Emit-ProgressBucket $pct)
+  $progress = Get-ProgressFromText $line
+  if ($null -eq $progress) { return $false }
+  if ($progress.Source -and $progress.Source -ne $script:ProgressSource) {
+    Reset-ProgressSession $progress.Source
+  }
+  # Make a new local scale explicit instead of silently going backwards.
+  if ($script:DismLastBucket -ge 0 -and $progress.Percent -lt $script:DismLastBucket) {
+    $script:ProgressCycle++
+    $script:DismLastBucket = -1
+  }
+  [void](Emit-ProgressBucket $progress.Percent)
+  if ($progress.Message) {
+    Write-CleanLine $progress.Message
+    if ($progress.Message -match '^The operation completed successfully\.') {
+      Reset-ProgressSession
+    }
+  }
   return $true
 }
 
@@ -518,11 +556,9 @@ function Get-WindowsIso($name, $destinationDirectory) {
           foreach ($crChunk in ($raw -split "`r")) {
             foreach ($line in ($crChunk -split "`n")) {
               if ($line -eq $null) { continue }
-              # DISM progress buckets; aria2 is not parsed here
+              # Detect operation/tool boundaries before consuming any progress on the line.
+              Update-ProgressContext $line
               if (-not (Process-ProgressLine $line)) {
-                if ($line -match '^\s*(Mounting image|Saving image|Applying image|Exporting image|Unmounting image|Deployment Image Servicing and Management tool|Processing\s+\d+\s+of\s+\d+\s+-|=== )') {
-                  Reset-ProgressSession
-                }
                 Write-CleanLine $line
               }
             }
