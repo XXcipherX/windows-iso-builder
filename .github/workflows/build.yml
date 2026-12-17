@@ -36,6 +36,8 @@ on:
           - Windows 11 26H2 Beta
           - Windows 11 26H2 Experimental
           - Windows 11 26H1
+          - Windows 11 26H1 Beta
+          - Windows 11 26H1 Experimental
           - Windows 11 25H2
           - Windows 11 25H2 Beta
           - Windows 11 Future Platforms
@@ -191,6 +193,8 @@ jobs:
             'Windows 11 26H2 Beta'         = 'win11-26h2-beta'
             'Windows 11 26H2 Experimental' = 'win11-26h2-experimental'
             'Windows 11 26H1'              = 'win11-26h1'
+            'Windows 11 26H1 Beta'         = 'win11-26h1-beta'
+            'Windows 11 26H1 Experimental' = 'win11-26h1-experimental'
             'Windows 11 25H2'              = 'win11-25h2'
             'Windows 11 25H2 Beta'         = 'win11-25h2-beta'
             'Windows 11 Future Platforms'  = 'win11-future-platforms'

@@ -205,6 +205,8 @@ $TARGETS = @{
   "win11-26h2-beta"         = @{ baseBuild="26320"; edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wis","Beta"); targetRelease="26200"; displayVersion="26H2 BETA" }
   "win11-26h2-experimental" = @{ baseBuild="26340"; edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wif","Dev"); targetRelease="26200"; displayVersion="26H2 EXPERIMENTAL" }
   "win11-26h1"              = @{ baseBuild="28000"; edition=(Get-EditionName $edition); allowedRings=@("Retail","RP","ReleasePreview") }
+  "win11-26h1-beta"         = @{ baseBuild="28020"; edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wis","Beta"); targetRelease="28000"; displayVersion="26H1 BETA" }
+  "win11-26h1-experimental" = @{ baseBuild="28120"; edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wif","Dev"); targetRelease="28000"; displayVersion="26H1 EXPERIMENTAL" }
   "win11-25h2"              = @{ baseBuild="26200"; edition=(Get-EditionName $edition); allowedRings=@("Retail","RP","ReleasePreview") }
   "win11-25h2-beta"         = @{ baseBuild="26220"; edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wis","Beta"); targetRelease="26200"; displayVersion="25H2 BETA" }
   "win11-future-platforms"  = @{ edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wif","Dev","Canary"); targetRelease="-1"; displayVersion="FUTURE PLATFORMS" }

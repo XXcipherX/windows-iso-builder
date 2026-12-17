@@ -30,11 +30,13 @@ Main inputs:
 | Windows 11 26H2 Beta | `win11-26h2-beta` | 26320 | WIS, Beta | 26200 |
 | Windows 11 26H2 Experimental | `win11-26h2-experimental` | 26340 | WIF, Dev | 26200 |
 | Windows 11 26H1 | `win11-26h1` | 28000 | Retail, RP, ReleasePreview | Any |
+| Windows 11 26H1 Beta | `win11-26h1-beta` | 28020 | WIS, Beta | 28000 |
+| Windows 11 26H1 Experimental | `win11-26h1-experimental` | 28120 | WIF, Dev | 28000 |
 | Windows 11 25H2 | `win11-25h2` | 26200 | Retail, RP, ReleasePreview | Any |
 | Windows 11 25H2 Beta | `win11-25h2-beta` | 26220 | WIS, Beta | 26200 |
 | Windows 11 Future Platforms | `win11-future-platforms` | Varies | WIF, Dev, Canary | -1 |
 
-Both Beta branches use `targetRelease=26200`. The base build distinguishes 26H2 Beta from 25H2 Beta.
+26H2 Beta and 25H2 Beta share `targetRelease=26200`. The base build distinguishes them. Both 26H1 Insider branches use `targetRelease=28000`.
 
 ## Runner selection
 

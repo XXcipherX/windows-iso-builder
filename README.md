@@ -38,7 +38,7 @@ Both build paths create UEFI-bootable media. x64 images also support legacy BIOS
 
 | Input | Options | Default |
 |-------|---------|---------|
-| **Version** | Windows 11 26H2, 26H2 Beta, 26H2 Experimental, 26H1, 25H2, 25H2 Beta, Future Platforms | Windows 11 26H2 |
+| **Version** | Windows 11 26H2, 26H2 Beta, 26H2 Experimental, 26H1, 26H1 Beta, 26H1 Experimental, 25H2, 25H2 Beta, Future Platforms | Windows 11 26H2 |
 | **Architecture** | x64, arm64 | x64 |
 | **Edition** | Pro, Home | Pro |
 | **Language** | 38 languages (ar-sa → zh-tw) | English (United States) |
@@ -46,7 +46,13 @@ Both build paths create UEFI-bootable media. x64 images also support legacy BIOS
 
 Leave **Revision** blank to use the first compatible build in UUP dump's default order. The workflow skips standalone Quality Updates and .NET Framework updates. If there is no complete match for an explicit revision, it stops before downloading the conversion package.
 
-Choose **26H2 Beta** for builds in the `26320` series. **25H2 Beta** remains available for earlier `26220` builds.
+Use the first part of the build number to choose the right Windows 11 version.
+
+| Version | Release | Beta | Experimental |
+|---------|---------|------|--------------|
+| 26H2 | 26300 | 26320 | 26340 |
+| 26H1 | 28000 | 28020 | 28120 |
+| 25H2 | 26200 | 26220 | — |
 
 ### Build Options
 
