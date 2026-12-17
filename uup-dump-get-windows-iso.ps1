@@ -603,11 +603,8 @@ function Get-WindowsIso($name, $destinationDirectory) {
   } else {
     $sourceIsoPath = "$($mediaDirectory.FullName).ISO"
     $cdimagePath = Join-Path $buildDirectory 'bin\cdimage.exe'
-    $bootData = if ($architecture -eq 'arm64') {
-      "-bootdata:1#pEF,e,b$($mediaDirectory.FullName)\efi\Microsoft\boot\efisys.bin"
-    } else {
-      "-bootdata:2#p0,e,b$($mediaDirectory.FullName)\boot\etfsboot.com#pEF,e,b$($mediaDirectory.FullName)\efi\Microsoft\boot\efisys.bin"
-    }
+    . (Join-Path $PSScriptRoot 'scripts\iso-boot.ps1')
+    $bootData = Get-IsoBootData -MediaPath $mediaDirectory.FullName -Architecture $architecture
     $volumePrefix = if ($edition -eq 'home') { 'CCRA' } else { 'CPRA' }
     $volumeArch = if ($architecture -eq 'arm64') { 'A64' } else { 'X64' }
     $volumeLabel = "${volumePrefix}_${volumeArch}FRE_$($lang.ToUpperInvariant())_DV9"

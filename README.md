@@ -19,6 +19,8 @@ UUP dump API → Download UUP files → Prepare Windows media ┬→ Build ISO �
 3. **ISO creation** — creates one final ISO, after Tiny11 when optimization is enabled
 4. **Unattended setup** — embeds `autounattend.xml` in every final ISO
 
+Both build paths create UEFI-bootable media. x64 images also support legacy BIOS when the Windows source includes `boot/etfsboot.com`. In that case the workflow checks the BIOS image, `bootmgr` and `boot/bcd` before writing the ISO. ARM64 and x64 images without the BIOS image require UEFI, even with Tiny11 enabled.
+
 ---
 
 ## 🚀 Quick Start (GitHub Actions)
@@ -110,7 +112,7 @@ Tiny11 still adds its separate offline image cleanup and registry changes when e
 
 Enable **ISO test** when dispatching the `Build Windows` GitHub Actions workflow to run an optional test job after the ISO artifact is uploaded. The test:
 
-- verifies the ISO boot files and x64 WIM/ESD metadata;
+- verifies UEFI boot files and x64 WIM/ESD metadata, plus legacy boot files when the BIOS boot image is present;
 - runs `wimverify` against `boot.wim` and `install.wim` or `install.esd`;
 - validates a root `autounattend.xml` when present;
 - boots the ISO with UEFI in QEMU and waits up to 20 minutes for a Windows PE startup marker.
@@ -155,6 +157,7 @@ windows-iso-builder/
 │   ├── build.yml                    # Build and optional ISO test workflow
 │   └── test-iso-url.yml             # Test an existing ISO from an HTTPS URL
 ├── scripts/
+│   ├── iso-boot.ps1                 # Shared BIOS and UEFI boot entry selection
 │   ├── test-windows-iso.ps1         # CI-only ISO and Windows PE smoke test
 │   ├── test-windows-install.ps1     # CI-only full installation orchestrator
 │   ├── test-installed-windows.ps1   # In-guest installed-state audit

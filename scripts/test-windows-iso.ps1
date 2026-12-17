@@ -387,15 +387,21 @@ try {
     Invoke-NativeChecked -FilePath 'sudo' -Arguments @('mount', '-o', 'loop,ro', '--', $resolvedISO, $mountDirectory) -Action 'Mount ISO read-only' | Out-Null
     $mounted = $true
 
-    foreach ($entry in @(
-        'bootmgr',
-        'boot/bcd',
-        'boot/boot.sdi',
-        'boot/etfsboot.com',
-        'efi/boot/bootx64.efi',
-        'sources/boot.wim'
-    )) {
-        [void](Resolve-IsoEntry -Root $mountDirectory -RelativePath $entry)
+    . (Join-Path $PSScriptRoot 'iso-boot.ps1')
+    $biosImage = Resolve-IsoEntry -Root $mountDirectory -RelativePath 'boot/etfsboot.com' -Optional
+    if ($biosImage) {
+        Write-Report 'Checking BIOS and UEFI boot files.'
+    }
+    else {
+        Write-Report 'Checking UEFI-only boot files.'
+    }
+
+    # External ISOs can embed the EFI boot image outside the mounted file tree.
+    $efiImage = Resolve-IsoEntry -Root $mountDirectory -RelativePath 'efi/microsoft/boot/efisys.bin' -Optional
+    if ($efiImage) { Assert-IsoBootFile $efiImage }
+    foreach ($entry in (Get-X64BootFiles -IncludeBios:([bool]$biosImage))) {
+        $path = Resolve-IsoEntry -Root $mountDirectory -RelativePath $entry
+        Assert-IsoBootFile $path
         Write-Report "Found required ISO entry: $entry"
     }
 

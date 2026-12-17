@@ -1004,12 +1004,8 @@ function New-TinyISO {
     }
     
     Write-Log "Building bootable ISO (this may take 5-10 minutes)..."
-    $bootData = if ($Architecture -eq 'arm64') {
-        "-bootdata:1#pEF,e,b$tiny11Dir\efi\microsoft\boot\efisys.bin"
-    }
-    else {
-        "-bootdata:2#p0,e,b$tiny11Dir\boot\etfsboot.com#pEF,e,b$tiny11Dir\efi\microsoft\boot\efisys.bin"
-    }
+    . (Join-Path $PSScriptRoot 'iso-boot.ps1')
+    $bootData = Get-IsoBootData -MediaPath $tiny11Dir -Architecture $Architecture
 
     Invoke-NativeChecked -FilePath $OSCDIMG -Arguments @(
         '-m',

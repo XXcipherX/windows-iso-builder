@@ -54,6 +54,8 @@ This separately triggered workflow accepts a direct HTTPS ISO URL, an optional S
 
 ## Important behavior
 
+- Both ISO writers use `Get-IsoBootData` from `scripts/iso-boot.ps1`. They require `efi/microsoft/boot/efisys.bin` and include the legacy BIOS entry only for x64 media with `boot/etfsboot.com`. ARM64 always uses UEFI alone.
+- The x64 writers and validator share `Get-X64BootFiles`. The UEFI loader, EFI BCD, boot SDI and boot WIM must be non-empty. If `boot/etfsboot.com` exists, check it, `bootmgr` and `boot/bcd` before writing the ISO and during validation. An external ISO can embed its EFI boot image outside the mounted file tree. Both QEMU tests boot via UEFI.
 - Without Tiny11, the UUP stage writes `ISO_NAME` and `ISO_PATH` into `GITHUB_ENV`. With Tiny11, it writes `UUP_ISO_NAME` and `UUP_MEDIA_PATH`; the finalization step publishes the final `ISO_NAME` and `ISO_PATH`.
 - UUP search skips standalone `.NET Framework` update entries before checking language, edition, ring, and the target's configured `targetRelease`. Older UUP dump entries that predate this metadata field remain selectable through the existing build and ring filters.
 - Tiny11 assumes the UUP-generated media has a single image index and always processes image index 1.

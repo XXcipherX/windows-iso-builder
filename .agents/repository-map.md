@@ -16,6 +16,7 @@
 
 ## Scripts
 
+- `scripts/iso-boot.ps1` - Selects boot entries for `cdimage.exe` and `oscdimg.exe` and shares x64 boot file checks with the Ubuntu validator.
 - `scripts/tiny11maker-headless.ps1` - Internal GitHub Actions Tiny11 worker. It accepts only the writable media directory produced by the UUP stage, processes image index 1, removes provisioned apps and selected system components, applies registry tweaks, optionally exports `install.esd`, builds an architecture-appropriate bootable ISO, and cleans up runner-temporary files.
 - `scripts/test-windows-iso.ps1` - Ubuntu CI-only x64 ISO validator. It checks boot files, verifies WIM/ESD metadata and integrity, and optionally boots Windows PE under UEFI QEMU using KVM when available and TCG otherwise, with a temporary raw FAT marker image and COM1 startup signal.
 - `scripts/test-windows-install.ps1` - Ubuntu CI-only full installation orchestrator. It creates a temporary answer-file overlay and sparse QEMU disk, requires KVM, waits for the installed guest audit, captures diagnostics, and deletes the virtual disk.
