@@ -202,6 +202,7 @@ function New-BuildAnswerFile([string]$OutputPath) {
 
 $TARGETS = @{
   "win11-26h2"              = @{ baseBuild="26300"; edition=(Get-EditionName $edition); allowedRings=@("Retail","RP","ReleasePreview") }
+  "win11-26h2-beta"         = @{ baseBuild="26320"; edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wis","Beta"); targetRelease="26200"; displayVersion="26H2 BETA" }
   "win11-26h2-experimental" = @{ baseBuild="26340"; edition=(Get-EditionName $edition); preview=$true; allowedRings=@("Wif","Dev"); targetRelease="26200"; displayVersion="26H2 EXPERIMENTAL" }
   "win11-26h1"              = @{ baseBuild="28000"; edition=(Get-EditionName $edition); allowedRings=@("Retail","RP","ReleasePreview") }
   "win11-25h2"              = @{ baseBuild="26200"; edition=(Get-EditionName $edition); allowedRings=@("Retail","RP","ReleasePreview") }

@@ -33,6 +33,7 @@ on:
         type: choice
         options:
           - Windows 11 26H2
+          - Windows 11 26H2 Beta
           - Windows 11 26H2 Experimental
           - Windows 11 26H1
           - Windows 11 25H2
@@ -187,6 +188,7 @@ jobs:
 
           $verMap = @{
             'Windows 11 26H2'              = 'win11-26h2'
+            'Windows 11 26H2 Beta'         = 'win11-26h2-beta'
             'Windows 11 26H2 Experimental' = 'win11-26h2-experimental'
             'Windows 11 26H1'              = 'win11-26h1'
             'Windows 11 25H2'              = 'win11-25h2'

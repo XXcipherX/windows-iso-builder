@@ -11,7 +11,7 @@ The workflow is manually triggered with `workflow_dispatch`.
 Main inputs:
 
 - `architecture`: `x64` or `arm64`; default `x64`.
-- `versions`: Windows target; options are `Windows 11 26H2`, `Windows 11 26H2 Experimental`, `Windows 11 26H1`, `Windows 11 25H2`, `Windows 11 25H2 Beta`, and `Windows 11 Future Platforms`; default `Windows 11 26H2`.
+- `versions` defaults to `Windows 11 26H2`. The table below lists all Windows 11 targets.
 - `edition`: `Pro` or `Home`; default `Pro`.
 - `language`: one of the supported UI language labels; default `English (United States)`.
 - `revision` accepts an exact build number such as `26340.9233` for 26H2 Experimental. Fixed branches also accept the suffix `9233`. Leave it blank for automatic selection on any branch.
@@ -21,6 +21,20 @@ Main inputs:
 - `upload_yandex_disk`: privately upload the final ISO and checksum to Yandex Disk application storage; default `false`.
 - `test_iso`: after artifact upload, run a quick x64 ISO validation and boot Windows PE in QEMU; skipped when `test_install=true`; default `false`.
 - `test_install`: after artifact upload, validate the x64 ISO structure, install Windows in QEMU/KVM, and audit first boot; default `false`.
+
+## Windows targets
+
+| Workflow version | UUP target | Base build | Accepted rings | targetRelease |
+|---|---|---|---|---|
+| Windows 11 26H2 | `win11-26h2` | 26300 | Retail, RP, ReleasePreview | Any |
+| Windows 11 26H2 Beta | `win11-26h2-beta` | 26320 | WIS, Beta | 26200 |
+| Windows 11 26H2 Experimental | `win11-26h2-experimental` | 26340 | WIF, Dev | 26200 |
+| Windows 11 26H1 | `win11-26h1` | 28000 | Retail, RP, ReleasePreview | Any |
+| Windows 11 25H2 | `win11-25h2` | 26200 | Retail, RP, ReleasePreview | Any |
+| Windows 11 25H2 Beta | `win11-25h2-beta` | 26220 | WIS, Beta | 26200 |
+| Windows 11 Future Platforms | `win11-future-platforms` | Varies | WIF, Dev, Canary | -1 |
+
+Both Beta branches use `targetRelease=26200`. The base build distinguishes 26H2 Beta from 25H2 Beta.
 
 ## Runner selection
 
@@ -35,7 +49,7 @@ The workflow chooses the runner from the architecture:
 2. Map user-facing inputs to script values:
    - Language labels become UUP language codes such as `en-us` and `ru-ru`.
    - Version labels become `uup-dump-get-windows-iso.ps1` target names such as `win11-25h2`.
-   - Public release and Insider names map to current UUP dump categories: 25H2, 26H2, and 26H1 accept Retail or Release Preview metadata; 25H2 Beta uses Beta/WIS with `targetRelease=26200`; 26H2 Experimental uses Dev/WIF with `targetRelease=26200`; and Future Platforms accepts Dev/WIF or Canary metadata with `targetRelease=-1`.
+   - The UUP worker applies the build, ring and release filters in the Windows targets table.
    - UUP ESD compression is enabled only when `esd=true` and `tiny11=false`, because Tiny11 recompresses later when requested.
 3. Free disk space on the runner.
 4. Prepare Windows media through `uup-dump-get-windows-iso.ps1`. It prepares `autounattend.xml` for the selected architecture and edition, asks the downloaded converter to retain its completed media folder with `SkipISO=1`, and adds the answer file. Without Tiny11 it creates the final ISO with the converter's bundled `cdimage.exe`; with Tiny11 it exports the media directory without creating an intermediate ISO.
