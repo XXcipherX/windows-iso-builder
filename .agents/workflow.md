@@ -14,7 +14,7 @@ Main inputs:
 - `versions`: Windows target; options are `Windows 11 26H2`, `Windows 11 26H2 Experimental`, `Windows 11 26H1`, `Windows 11 25H2`, `Windows 11 25H2 Beta`, and `Windows 11 Future Platforms`; default `Windows 11 26H2`.
 - `edition`: `Pro` or `Home`; default `Pro`.
 - `language`: one of the supported UI language labels; default `English (United States)`.
-- `revision`: optional full build number matching the selected target, such as `26340.9233` for 26H2 Experimental. Fixed branches also accept a numeric suffix; Future Platforms requires a full build number.
+- `revision` accepts an exact build number such as `26340.9233` for 26H2 Experimental. Fixed branches also accept the suffix `9233`. Leave it blank for automatic selection on any branch.
 - `esd`: request ESD compression; default `false`.
 - `netfx3`: include .NET Framework 3.5; default `false`.
 - `tiny11`: run Tiny11 optimization; default `true`.
@@ -54,6 +54,8 @@ This separately triggered workflow accepts a direct HTTPS ISO URL, an optional S
 
 ## Important behavior
 
+- `Resolve-RequestedBuild` expands a suffix on fixed branches. Treat `listid` as a substring search. Check architecture, branch and any exact build against the returned fields before calling `listlangs`. For example, `26300.1025` must never select `26300.10253`. Only blank revisions allow automatic selection.
+- Preserve API order for both JSON shapes of `listid.response.builds`, an array or an object with numeric keys. Handle `SEARCH_NO_RESULTS` as an empty list. Skip standalone Quality Updates even if they list editions and languages. For example, only the Feature Update for `28120.3542` has the files needed for an ISO.
 - Both ISO writers use `Get-IsoBootData` from `scripts/iso-boot.ps1`. They require `efi/microsoft/boot/efisys.bin` and include the legacy BIOS entry only for x64 media with `boot/etfsboot.com`. ARM64 always uses UEFI alone.
 - The x64 writers and validator share `Get-X64BootFiles`. The UEFI loader, EFI BCD, boot SDI and boot WIM must be non-empty. If `boot/etfsboot.com` exists, check it, `bootmgr` and `boot/bcd` before writing the ISO and during validation. An external ISO can embed its EFI boot image outside the mounted file tree. Both QEMU tests boot via UEFI.
 - Without Tiny11, the UUP stage writes `ISO_NAME` and `ISO_PATH` into `GITHUB_ENV`. With Tiny11, it writes `UUP_ISO_NAME` and `UUP_MEDIA_PATH`; the finalization step publishes the final `ISO_NAME` and `ISO_PATH`.

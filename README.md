@@ -42,7 +42,9 @@ Both build paths create UEFI-bootable media. x64 images also support legacy BIOS
 | **Architecture** | x64, arm64 | x64 |
 | **Edition** | Pro, Home | Pro |
 | **Language** | 38 languages (ar-sa → zh-tw) | English (United States) |
-| **Revision** | Optional build matching the selected version, for example `26340.9233` for 26H2 Experimental | — |
+| **Revision** | Exact build, for example `26340.9233` or just `9233` for 26H2 Experimental. Future Platforms accepts only full build numbers. | — |
+
+Leave **Revision** blank to use the first compatible build in UUP dump's default order. The workflow skips standalone Quality Updates and .NET Framework updates. If there is no complete match for an explicit revision, it stops before downloading the conversion package.
 
 ### Build Options
 

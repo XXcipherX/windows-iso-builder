@@ -213,42 +213,29 @@ if (-not $TARGETS.ContainsKey($windowsTargetName)) {
   throw "Unsupported Windows target '$windowsTargetName'. Valid targets: $(@($TARGETS.Keys | Sort-Object) -join ', ')"
 }
 
-function Get-TargetSearch([string]$targetName, [hashtable]$target) {
-  $buildSearch = $null
+function Resolve-RequestedBuild([string]$targetName, [hashtable]$target, [string]$revision) {
+  if ([string]::IsNullOrWhiteSpace($revision)) { return $null }
 
-  if ([string]::IsNullOrWhiteSpace($revision)) {
-    if ($target.ContainsKey('baseBuild')) {
-      $buildSearch = [string]$target.baseBuild
+  $requested = $revision.Trim()
+  if ($requested -match '^[0-9]+\.[0-9]+$') {
+    if ($target.ContainsKey('baseBuild') -and $requested -notlike "$($target.baseBuild).*") {
+      throw "Build '$requested' does not match target '$targetName'. Expected $($target.baseBuild).*."
     }
+    return $requested
   }
-  else {
-    $requestedRevision = $revision.Trim()
-    if ($requestedRevision -match '^\d+\.\d+$') {
-      if ($target.ContainsKey('baseBuild') -and $requestedRevision -notlike "$($target.baseBuild).*") {
-        throw "Build '$requestedRevision' does not match target '$targetName'. Expected $($target.baseBuild).*."
-      }
-      $buildSearch = $requestedRevision
-    }
-    elseif ($requestedRevision -match '^\d+$' -and $target.ContainsKey('baseBuild')) {
-      $buildSearch = "$($target.baseBuild).$requestedRevision"
-    }
-    elseif ($requestedRevision -match '^\d+$') {
+  if ($requested -match '^[0-9]+$') {
+    if (-not $target.ContainsKey('baseBuild')) {
       throw "Target '$targetName' requires a full build number such as 29599.1000."
     }
-    else {
-      throw "Invalid revision '$revision'. Use a full build number such as 26340.9233, or a numeric suffix for a fixed branch."
-    }
+    return "$($target.baseBuild).$requested"
   }
-
-  if ($buildSearch) {
-    return "windows 11 $buildSearch $arch"
-  }
-
-  return "windows 11 $arch"
+  throw "Invalid revision '$revision'. Use a full build number such as 26340.9233, or a numeric suffix for a fixed branch."
 }
 
 $currentTarget = $TARGETS[$windowsTargetName]
-$currentTarget.search = Get-TargetSearch $windowsTargetName $currentTarget
+$currentTarget.requestedBuild = Resolve-RequestedBuild $windowsTargetName $currentTarget $revision
+$buildSearch = $currentTarget.requestedBuild ?? $currentTarget['baseBuild']
+$currentTarget.search = if ($buildSearch) { "windows 11 $buildSearch $arch" } else { "windows 11 $arch" }
 if ($currentTarget.ContainsKey('preview') -and $currentTarget.preview) {
   $preview = $true
 }
@@ -284,6 +271,10 @@ function Invoke-UupDumpApi([string]$name, [hashtable]$body) {
       $qs = if ($body) { '?' + (New-QueryString $body) } else { '' }
       return Invoke-RestMethod -Method Get -Uri ("https://api.uupdump.net/{0}.php{1}" -f $name, $qs)
     } catch {
+      # listid returns HTTP 400 for an empty search. Retrying cannot fix the revision.
+      if ($name -eq 'listid' -and $_.ErrorDetails -and $_.ErrorDetails.Message -match '"error"\s*:\s*"SEARCH_NO_RESULTS"') {
+        return @{ response = @{ builds = @() } }
+      }
       Write-CleanLine "WARN: failed the uup-dump api $name request: $_"
     }
   }
@@ -294,23 +285,39 @@ function Get-UupDumpIso($name, $target) {
   Write-CleanLine "Getting the $name metadata"
   $result = Invoke-UupDumpApi listid @{ search = $target.search }
 
-  $candidateBuilds = @($result.response.builds.PSObject.Properties)
+  # PHP serializes consecutive keys starting at zero as a JSON array.
+  $builds = $result.response.builds
+  $candidateBuilds = @(
+    if ($builds -is [array]) {
+      $builds
+    } else {
+      $builds.PSObject.Properties | ForEach-Object { $_.Value }
+    }
+  )
   if ($candidateBuilds.Count -eq 0) {
     Write-CleanLine "No UUP candidates were returned for search '$($target.search)'."
     return $null
   }
 
-  if ([string]::IsNullOrWhiteSpace($revision)) {
+  if (-not $target.requestedBuild) {
     Write-CleanLine "Revision not specified; selecting the latest matching UUP candidate from API order."
   }
   else {
-    Write-CleanLine "Revision specified ($revision); selecting the first matching UUP candidate."
+    Write-CleanLine "Requiring exact UUP build $($target.requestedBuild)."
   }
 
   foreach ($candidate in $candidateBuilds) {
-    $id = $candidate.Value.uuid
-    if ($candidate.Value.title -match '(?i)\.NET Framework') {
-      Write-CleanLine "Skipping candidate ${id}: .NET Framework update is not a Windows image."
+    $id = $candidate.uuid
+    # listid searches substrings across the title, build and architecture.
+    $build = [string]$candidate.build
+    if ($candidate.arch -ne $arch -or $build -notmatch '^[0-9]+\.[0-9]+$') { continue }
+    if ($target.requestedBuild -and $build -ne $target.requestedBuild) {
+      Write-CleanLine "Skipping candidate ${id}: requested $($target.requestedBuild), got $build."
+      continue
+    }
+    if ($target.ContainsKey('baseBuild') -and $build -notlike "$($target.baseBuild).*") { continue }
+    if ($candidate.title -match '\.NET Framework|\bQuality Update\b') {
+      Write-CleanLine "Skipping candidate ${id}: standalone update ($($candidate.title))."
       continue
     }
 
@@ -318,12 +325,12 @@ function Get-UupDumpIso($name, $target) {
     Write-CleanLine "Checking $name candidate $id ($uupDumpUrl)"
 
     if (-not $preview) {
-      if ($candidate.Value.title -notmatch '(?i)\bversion\b') {
+      if ($candidate.title -notmatch '(?i)\bversion\b') {
         Write-CleanLine "Skipping candidate ${id}: title does not contain 'version'."
         continue
       }
 
-      $isAllowed = ($target.search -like '*preview*') -or ($candidate.Value.title -notlike '*preview*')
+      $isAllowed = ($target.search -like '*preview*') -or ($candidate.title -notlike '*preview*')
       if (-not $isAllowed) {
         Write-CleanLine "Skipping candidate ${id}: preview build does not match request."
         continue
@@ -332,18 +339,18 @@ function Get-UupDumpIso($name, $target) {
 
     Write-CleanLine "Getting the $name $id langs metadata"
     $langResult = Invoke-UupDumpApi listlangs @{ id = $id }
-    if ($langResult.response.updateInfo.build -ne $candidate.Value.build) {
+    if ($langResult.response.updateInfo.build -ne $candidate.build) {
       throw 'for some reason listlangs returned an unexpected build'
     }
 
-    $candidate.Value | Add-Member -NotePropertyMembers @{
+    $candidate | Add-Member -NotePropertyMembers @{
       langs = $langResult.response.langFancyNames
       info  = $langResult.response.updateInfo
     } -Force
 
     if ($target.ContainsKey('targetRelease')) {
       # Legacy known-build entries can predate targetRelease metadata and still rely on build/ring filtering.
-      $targetReleaseProperty = $candidate.Value.info.PSObject.Properties['targetRelease']
+      $targetReleaseProperty = $candidate.info.PSObject.Properties['targetRelease']
       if ($null -ne $targetReleaseProperty) {
         $expectedTargetRelease = "$($target.targetRelease)"
         $actualTargetRelease = "$($targetReleaseProperty.Value)"
@@ -354,7 +361,7 @@ function Get-UupDumpIso($name, $target) {
       }
     }
 
-    $langs = @(Get-ApiItemNames $candidate.Value.langs)
+    $langs = @(Get-ApiItemNames $candidate.langs)
     if ($langs -notcontains $lang) {
       Write-CleanLine "Skipping candidate ${id}: expected lang=$lang, got langs=$($langs -join ',')."
       continue
@@ -362,17 +369,17 @@ function Get-UupDumpIso($name, $target) {
 
     Write-CleanLine "Getting the $name $id editions metadata"
     $editionsResult = Invoke-UupDumpApi listeditions @{ id = $id; lang = $lang }
-    $candidate.Value | Add-Member -NotePropertyMembers @{ editions = $editionsResult.response.editionFancyNames } -Force
+    $candidate | Add-Member -NotePropertyMembers @{ editions = $editionsResult.response.editionFancyNames } -Force
 
-    $editions = @(Get-ApiItemNames $candidate.Value.editions)
+    $editions = @(Get-ApiItemNames $candidate.editions)
     $expectedEdition = Get-EditionName $edition
     if ($editions -notcontains $expectedEdition) {
       Write-CleanLine "Skipping candidate ${id}: expected edition=$expectedEdition, got editions=$($editions -join ',')."
       continue
     }
 
-    $selectedRing = if ($candidate.Value.info -and $candidate.Value.info.ring) {
-      "$($candidate.Value.info.ring)"
+    $selectedRing = if ($candidate.info -and $candidate.info.ring) {
+      "$($candidate.info.ring)"
     }
     else {
       'unknown'
@@ -396,8 +403,8 @@ function Get-UupDumpIso($name, $target) {
 
     return [PSCustomObject]@{
       name               = $name
-      title              = $candidate.Value.title
-      build              = $candidate.Value.build
+      title              = $candidate.title
+      build              = $candidate.build
       ring               = $selectedRing
       id                 = $id
       edition            = $target.edition
