@@ -13,7 +13,7 @@ run-name: >
     "Ukrainian (Ukraine)":"UK","Chinese (Simplified, China)":"ZH","Chinese (Traditional, Taiwan)":"ZH"
   }')[inputs.language] }}
   ${{ inputs.esd && 'ESD' || '' }}
-  ${{ inputs.netfx3 && 'NETFX3' || '' }}
+  ${{ inputs.netfx3 && 'NETFX3-REQUESTED' || '' }}
   ${{ inputs.tiny11 && 'TINY11' || '' }}
   ${{ inputs.upload_yandex_disk && 'YANDEX-DISK' || '' }}
   ${{ inputs.test_iso && 'ISO-TEST' || '' }}
@@ -103,7 +103,7 @@ on:
         required: true
         default: false
       netfx3:
-        description: "Add .NET Framework 3.5"
+        description: "Request .NET Framework 3.5 integration (skipped on builds 27965 and newer)"
         type: boolean
         required: true
         default: false
@@ -456,9 +456,6 @@ jobs:
               $buildOptions += 'Use ESD compression'
             }
           }
-          if ('${{ inputs.netfx3 }}' -eq 'true') {
-            $buildOptions += 'Add .NET Framework 3.5'
-          }
           if (-not [string]::IsNullOrWhiteSpace($env:BUILD_REVISION)) {
             $buildOptions += "Revision: $env:BUILD_REVISION"
           }
@@ -485,6 +482,7 @@ jobs:
           | Name | $summaryName |
           | Build | $($iso.build) |
           | Architecture | ${{ inputs.architecture }} |
+          | .NET Framework 3.5 | $($iso.netFx3Status) |
           "@
 
           if ($optsRow) {

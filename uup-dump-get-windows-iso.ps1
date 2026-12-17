@@ -469,6 +469,18 @@ function Get-WindowsIso($name, $destinationDirectory) {
   $selectedInfo = "id=$($iso.id); build=$($iso.build); ring=$selectedRing; title=$($iso.title)"
   Write-CleanLine "Selected UUP candidate: $selectedInfo"
 
+  # convert-UUP.cmd disables the optional component starting at build 27965.
+  $buildMajor = [int]($iso.build.Split('.')[0])
+  $enableNetFx3 = $netfx3 -and $buildMajor -lt 27965
+  $netFx3Status = if ($enableNetFx3) {
+    'Requested in ConvertConfig.ini'
+  } elseif ($netfx3) {
+    Write-Host "::warning::Skipping NetFx3 on build $($iso.build). UUP integration requires a build below 27965."
+    "Skipped (unsupported on build $($iso.build))"
+  } else {
+    'Off'
+  }
+
   if (-not $preview) {
     if ($iso.title -match '(?i)version\s*([0-9A-Za-z\.\-]+)') {
       $verbuild = $matches[1]
@@ -513,6 +525,7 @@ function Get-WindowsIso($name, $destinationDirectory) {
     -replace '^(AddUpdates\s*)=.*','$1=1' `
     -replace '^(ResetBase\s*)=.*','$1=1' `
     -replace '^(Cleanup\s*)=.*','$1=1' `
+    -replace '^NetFx3\s*=.*', "NetFx3=$([int]$enableNetFx3)" `
     -replace '^(SkipApps\s*)=.*','$1=0' `
     -replace '^(StubAppsFull\s*)=.*','$1=1' `
     -replace '^(CustomList\s*)=.*','$1=1' `
@@ -522,7 +535,7 @@ function Get-WindowsIso($name, $destinationDirectory) {
 
   $tag = ""
   if ($esd) { $convertConfig = $convertConfig -replace '^(wim2esd\s*)=.*', '$1=1'; $tag += ".E" }
-  if ($netfx3) { $convertConfig = $convertConfig -replace '^(NetFx3\s*)=.*', '$1=1'; $tag += ".N" }
+  if ($enableNetFx3) { $tag += ".N" }
   Set-Content -Encoding ascii -Path $buildDirectory/ConvertConfig.ini -Value $convertConfig
 
   $requiredConvertSettings = [ordered]@{
@@ -539,7 +552,7 @@ function Get-WindowsIso($name, $destinationDirectory) {
     SkipISO       = '1'
   }
   if ($esd) { $requiredConvertSettings['wim2esd'] = '1' }
-  if ($netfx3) { $requiredConvertSettings['NetFx3'] = '1' }
+  if ($enableNetFx3) { $requiredConvertSettings['NetFx3'] = '1' }
   foreach ($setting in $requiredConvertSettings.GetEnumerator()) {
     $pattern = '^{0}\s*=\s*{1}\s*$' -f [regex]::Escape($setting.Key), [regex]::Escape($setting.Value)
     if (-not (Select-String -LiteralPath "$buildDirectory/ConvertConfig.ini" -Pattern $pattern -Quiet)) {
@@ -646,6 +659,7 @@ function Get-WindowsIso($name, $destinationDirectory) {
       title   = $iso.title
       build   = $iso.build
       version = $verbuild
+      netFx3Status = $netFx3Status
       tags    = $tag
       checksum = $isoChecksum
       uupDump = @{

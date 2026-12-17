@@ -16,7 +16,7 @@ Main inputs:
 - `language`: one of the supported UI language labels; default `English (United States)`.
 - `revision` accepts an exact build number such as `26340.9233` for 26H2 Experimental. Fixed branches also accept the suffix `9233`. Leave it blank for automatic selection on any branch.
 - `esd`: request ESD compression; default `false`.
-- `netfx3`: include .NET Framework 3.5; default `false`.
+- `netfx3` requests .NET Framework 3.5 integration on builds below 27965. It defaults to `false`.
 - `tiny11`: run Tiny11 optimization; default `true`.
 - `upload_yandex_disk`: privately upload the final ISO and checksum to Yandex Disk application storage; default `false`.
 - `test_iso`: after artifact upload, run a quick x64 ISO validation and boot Windows PE in QEMU; skipped when `test_install=true`; default `false`.
@@ -70,6 +70,7 @@ This separately triggered workflow accepts a direct HTTPS ISO URL, an optional S
 
 ## Important behavior
 
+- Check NetFx3 against the selected numeric build before conversion. A request on 27965 or higher emits a warning and continues with `NetFx3=0`. Only a supported request sets `NetFx3=1`, validates that setting and adds the `.N` tag. The summary reads `netFx3Status` from the worker JSON and reports the conversion request without claiming that the feature was verified in the installed OS.
 - `Resolve-RequestedBuild` expands a suffix on fixed branches. Treat `listid` as a substring search. Check architecture, branch and any exact build against the returned fields before calling `listlangs`. For example, `26300.1025` must never select `26300.10253`. Only blank revisions allow automatic selection.
 - Preserve API order for both JSON shapes of `listid.response.builds`, an array or an object with numeric keys. Handle `SEARCH_NO_RESULTS` as an empty list. Skip standalone Quality Updates even if they list editions and languages. For example, only the Feature Update for `28120.3542` has the files needed for an ISO.
 - Both ISO writers use `Get-IsoBootData` from `scripts/iso-boot.ps1`. They require `efi/microsoft/boot/efisys.bin` and include the legacy BIOS entry only for x64 media with `boot/etfsboot.com`. ARM64 always uses UEFI alone.

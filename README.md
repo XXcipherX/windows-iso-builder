@@ -59,11 +59,13 @@ Use the first part of the build number to choose the right Windows 11 version.
 | Input | Description | Default |
 |-------|-------------|---------|
 | **ESD** | Use ESD compression | false |
-| **NetFx3** | Add .NET Framework 3.5 | false |
+| **NetFx3** | Request .NET Framework 3.5 integration on builds below 27965 | false |
 | **Tiny11** | Apply Tiny11 optimization | **true** |
 | **Yandex Disk** | Privately upload the finished ISO and SHA256 sidecar to Yandex Disk | false |
 | **ISO test** | Quickly validate the x64 ISO and verify Windows PE boot in QEMU | false |
 | **Full install test** | Validate the ISO, install x64 Windows in QEMU, and audit the first boot | false |
+
+On builds 27965 and above, including the 26H1 branches, the converter cannot enable .NET Framework 3.5 as a Windows component. If you select **NetFx3**, the workflow warns you and continues without it. The summary shows whether integration was requested, skipped or off. See [Microsoft's installation guidance](https://learn.microsoft.com/en-us/dotnet/framework/install/dotnet-35-windows-11) for the standalone installer.
 
 ---
 
