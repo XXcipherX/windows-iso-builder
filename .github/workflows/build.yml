@@ -482,6 +482,7 @@ jobs:
           | Name | $summaryName |
           | Build | $($iso.build) |
           | Architecture | ${{ inputs.architecture }} |
+          | UUP converter | $($iso.uupDump.converterVersion) |
           | .NET Framework 3.5 | $($iso.netFx3Status) |
           "@
 

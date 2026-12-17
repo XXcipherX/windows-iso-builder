@@ -30,6 +30,8 @@ Both build paths create UEFI-bootable media. x64 images also support legacy BIOS
 3. Select parameters and click **Run workflow**
 4. Download the ISO from **Artifacts**
 
+The **Build summary** shows the Windows build, UUP converter version, .NET Framework 3.5 request status, SHA256 and download links. The converter version comes from the run itself and can differ from the latest upstream release. If the workflow cannot identify it, the summary shows `Unknown`.
+
 ---
 
 ## ⚙️ Workflow Inputs

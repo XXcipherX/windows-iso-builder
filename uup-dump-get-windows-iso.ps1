@@ -43,6 +43,7 @@ trap {
 # ------------------------------
 $script:reAnsi = [regex]'\x1B\[[0-9;]*[A-Za-z]'
 $script:LastPrintedLine = $null
+$script:ConverterVersion = $null
 function Write-CleanLine([string]$text) {
   $clean = $script:reAnsi.Replace(($text ?? ''), '')
   if ($clean -eq $script:LastPrintedLine) { return }
@@ -104,6 +105,9 @@ function Update-ProgressContext([string]$line) {
   } elseif ($clean -match '^\s*Using\s+\S+\s+compression\b') {
     Reset-ProgressSession 'wimlib'
   } elseif ($clean -match '^\s*(=== |The operation completed successfully\.)') {
+    if ($clean -match '^\s*===\s+Running UUP Converter\s+(v[0-9][a-z0-9._-]{0,31})\s+===\s*$') {
+      $script:ConverterVersion = $Matches[1]
+    }
     Reset-ProgressSession
   }
 }
@@ -607,6 +611,22 @@ function Get-WindowsIso($name, $destinationDirectory) {
     throw "uup_download_windows.cmd failed with exit code $downloadExitCode"
   }
 
+  # Some converter runs suppress the banner. Read the extracted script before cleanup.
+  if (-not $script:ConverterVersion) {
+    $converterPath = Join-Path $buildDirectory 'convert-UUP.cmd'
+    foreach ($line in (Get-Content -LiteralPath $converterPath -TotalCount 40 -Encoding ascii -ErrorAction SilentlyContinue)) {
+      if ($line -match '^\s*@?set\s+"?uivr=(v[0-9][a-z0-9._-]{0,31})"?\s*$') {
+        $script:ConverterVersion = $Matches[1]
+        break
+      }
+    }
+  }
+  if (-not $script:ConverterVersion) {
+    $script:ConverterVersion = 'Unknown'
+    Write-Host '::warning::Could not identify the UUP converter version.'
+  }
+  Write-CleanLine "UUP converter version: $script:ConverterVersion"
+
   $mediaDirectories = @(Get-ChildItem -LiteralPath $buildDirectory -Directory | Where-Object {
     Test-Path -LiteralPath (Join-Path $_.FullName 'sources\boot.wim') -PathType Leaf
   })
@@ -670,6 +690,7 @@ function Get-WindowsIso($name, $destinationDirectory) {
       tags    = $tag
       checksum = $isoChecksum
       uupDump = @{
+        converterVersion   = $script:ConverterVersion
         id                 = $iso.id
         apiUrl             = $iso.apiUrl
         downloadUrl        = $iso.downloadUrl
