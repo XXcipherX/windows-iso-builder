@@ -352,13 +352,20 @@ function Get-UupDumpIso($name, $target) {
     } -Force
 
     if ($target.ContainsKey('targetRelease')) {
-      # Legacy known-build entries can predate targetRelease metadata and still rely on build/ring filtering.
       $targetReleaseProperty = $candidate.info.PSObject.Properties['targetRelease']
       if ($null -ne $targetReleaseProperty) {
         $expectedTargetRelease = "$($target.targetRelease)"
         $actualTargetRelease = "$($targetReleaseProperty.Value)"
         if ($actualTargetRelease -ne $expectedTargetRelease) {
           Write-CleanLine "Skipping candidate ${id}: expected targetRelease=$expectedTargetRelease, got targetRelease=$actualTargetRelease."
+          continue
+        }
+      } elseif ($name -eq 'win11-future-platforms') {
+        # The archived Future Platforms series before targetRelease was Canary.
+        # Other legacy entries can share a WIF ring with Experimental builds.
+        $major = [int]($build.Split('.')[0])
+        if ($candidate.info.ring -ne 'Canary' -or $major -lt 29531 -or $major -gt 29648) {
+          Write-CleanLine "Skipping candidate ${id}: $build has no targetRelease and is outside the legacy Future Platforms Canary series."
           continue
         }
       }

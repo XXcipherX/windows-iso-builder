@@ -54,6 +54,8 @@ Use the first part of the build number to choose the right Windows 11 version.
 | 26H1 | 28000 | 28020 | 28120 |
 | 25H2 | 26200 | 26220 | — |
 
+**Future Platforms** follows the latest matching UUP entry. For older entries without release metadata, the workflow accepts only the archived Canary series from `29531` through `29648`. Select **26H2 Experimental** for older builds such as `26340.9233`.
+
 ### Build Options
 
 | Input | Description | Default |
